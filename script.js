@@ -58,6 +58,7 @@ function renderCategoriesInfo() {
       const catClass = getCategoryClass(kat.id);
       return `
         <article class="category-card cat-${catClass}">
+          <span class="category-icon" aria-hidden="true">${escapeHTML(kat.ikon)}</span>
           <h3>${escapeHTML(kat.nama)}</h3>
           <span class="category-bin-text bin-badge badge-${catClass}">
             <span class="bin-dot" aria-hidden="true"></span>
@@ -278,6 +279,7 @@ function renderResults(rawQuery) {
               <h3 class="waste-name">${escapeHTML(item.nama)}</h3>
             </div>
             <div class="bin-badge badge-${catClass}">
+              <span class="category-badge-icon" aria-hidden="true">${escapeHTML(kat.ikon)}</span>
               <span class="bin-dot" aria-hidden="true"></span>
               <span>${escapeHTML(kat.nama)} • Tempat sampah ${escapeHTML(kat.warna)}</span>
             </div>

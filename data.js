@@ -6,6 +6,7 @@ const KATEGORI_SAMPAH = {
   organik: {
     id: "organik",
     nama: "Organik",
+    ikon: "🥬",
     warna: "Hijau",
     deskripsi: "Sampah alami yang mudah membusuk dan terurai di tanah.",
     contoh: "Sisa makanan, kulit buah, daun kering, ampas kopi."
@@ -13,6 +14,7 @@ const KATEGORI_SAMPAH = {
   guna_ulang: {
     id: "guna_ulang",
     nama: "Guna ulang",
+    ikon: "👕",
     warna: "Kuning",
     deskripsi: "Barang yang masih bersih dan utuh sehingga bisa dipakai kembali atau disumbangkan.",
     contoh: "Kresek bersih, toples bekas, baju layak pakai, tas belanja."
@@ -20,6 +22,7 @@ const KATEGORI_SAMPAH = {
   daur_ulang: {
     id: "daur_ulang",
     nama: "Daur ulang",
+    ikon: "♻️",
     warna: "Biru",
     deskripsi: "Sampah bersih yang bisa diolah kembali menjadi bahan baku atau produk baru.",
     contoh: "Botol plastik minuman, kardus, kertas HVS, kaleng, botol kaca utuh."
@@ -27,6 +30,7 @@ const KATEGORI_SAMPAH = {
   b3: {
     id: "b3",
     nama: "B3 (Bahan Berbahaya dan Beracun)",
+    ikon: "⚠️",
     warna: "Merah",
     deskripsi: "Sampah yang mengandung zat berbahaya, beracun, atau mudah meledak sehingga perlu penanganan khusus.",
     contoh: "Baterai bekas, lampu neon, obat kedaluwarsa, kaleng aerosol."
@@ -34,6 +38,7 @@ const KATEGORI_SAMPAH = {
   residu: {
     id: "residu",
     nama: "Residu",
+    ikon: "🗑️",
     warna: "Abu-abu",
     deskripsi: "Sampah yang sulit didaur ulang atau sudah terkontaminasi kotoran, sehingga harus berakhir di TPA.",
     contoh: "Popok, plastik berminyak, styrofoam, tisu bekas, pecahan kaca."

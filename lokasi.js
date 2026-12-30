@@ -137,8 +137,8 @@
     title.textContent = location.nama;
     const source = document.createElement("p");
     source.textContent = location.tipe === "verified"
-      ? "Terverifikasi"
-      : "Titik daur ulang • Dari OpenStreetMap";
+      ? "Sudah dicek"
+      : "Tempat pengumpulan • OpenStreetMap";
     popup.appendChild(title);
     popup.appendChild(source);
     return popup;
@@ -170,8 +170,8 @@
     if (!filtered.length) {
       resultsEl.innerHTML = `<div class="location-empty">${
         filter
-          ? `Tidak ditemukan lokasi yang mencantumkan penerimaan <strong>${escapeHTML(filter)}</strong> dalam radius ini. Data penerimaan mungkin tidak dicantumkan.`
-          : "Belum ada lokasi yang ditemukan dalam radius ini."
+          ? `Tidak ada tempat yang mencantumkan sampah <strong>${escapeHTML(filter)}</strong> dalam jarak ini. Informasi sampah yang diterima mungkin belum tersedia.`
+          : "Belum ada tempat yang ditemukan dalam jarak ini."
       }</div>`;
       setStatus("Pencarian selesai. Tidak ada hasil yang cocok.", "empty");
       return;
@@ -179,8 +179,8 @@
 
     resultsEl.innerHTML = filtered.map((location) => {
       const sourceLabel = location.tipe === "verified"
-        ? "Terverifikasi"
-        : "Titik daur ulang • Dari OpenStreetMap";
+        ? "Sudah dicek"
+        : "Tempat pengumpulan • OpenStreetMap";
       const types = location.jenisSampahDiterima.length
         ? escapeHTML(location.jenisSampahDiterima.join(", "))
         : "Jenis sampah yang diterima tidak dicantumkan";
@@ -188,7 +188,7 @@
         location.jamBuka ? `<p><strong>Jam buka:</strong> ${escapeHTML(location.jamBuka)}</p>` : "",
         `<p><strong>Kontak:</strong> ${escapeHTML(location.kontak || "Tidak dicantumkan")}</p>`,
         location.tanggalVerifikasi
-          ? `<p><strong>Tanggal verifikasi:</strong> ${escapeHTML(location.tanggalVerifikasi)}</p>` : "",
+          ? `<p><strong>Tanggal dicek:</strong> ${escapeHTML(location.tanggalVerifikasi)}</p>` : "",
         location.osmUrl
           ? `<p><a href="${escapeHTML(location.osmUrl)}" target="_blank" rel="noopener noreferrer">Lihat sumber OpenStreetMap</a></p>` : ""
       ].join("");
@@ -207,7 +207,7 @@
         </article>
       `;
     }).join("");
-    setStatus(`Ditemukan ${filtered.length} lokasi, diurutkan dari yang terdekat. Hubungi lokasi sebelum datang.`, "success");
+    setStatus(`Ditemukan ${filtered.length} tempat, dari yang terdekat. Hubungi tempat sebelum datang.`, "success");
   }
 
   async function fetchOverpass(center, radiusKm) {
@@ -241,7 +241,7 @@
 
   async function searchAt(center) {
     const radiusKm = Number(radiusEl.value);
-    setStatus("Memuat lokasi terverifikasi dan titik daur ulang…", "loading");
+    setStatus("Sedang mencari tempat di sekitar Anda…", "loading");
     resultsEl.innerHTML = "";
     let apiError = null;
     try {
@@ -257,14 +257,14 @@
       renderLocations(verified, center, currentWasteFilter);
     }
     if (apiError) {
-      setStatus("Titik OpenStreetMap gagal dimuat. Hasil bank sampah terverifikasi yang tersedia ditampilkan; coba lagi nanti.", "error");
+      setStatus("Peta OpenStreetMap gagal dimuat. Tempat yang sudah dicek tetap ditampilkan jika tersedia. Coba lagi nanti.", "error");
     }
   }
 
   function searchNearby(keepWasteFilter) {
     if (!keepWasteFilter) currentWasteFilter = "";
     if (!navigator.geolocation) {
-      setStatus("Browser tidak mendukung lokasi. Ketik nama kecamatan/kota untuk mencari.", "error");
+      setStatus("Perangkat ini tidak bisa membagikan lokasi. Cari nama kecamatan atau kota.", "error");
       areaInput.focus();
       return;
     }
@@ -273,8 +273,8 @@
       (position) => searchAt({ lat: position.coords.latitude, lon: position.coords.longitude }),
       (error) => {
         const message = error.code === error.PERMISSION_DENIED
-          ? "Izin lokasi ditolak. Ketik nama kecamatan/kota untuk mencari."
-          : "Lokasi tidak dapat diperoleh. Ketik nama kecamatan/kota atau coba lagi.";
+          ? "Izin lokasi ditolak. Cari nama kecamatan atau kota."
+          : "Lokasi tidak ditemukan. Cari nama kecamatan atau kota, atau coba lagi.";
         setStatus(message, "error");
         areaInput.focus();
       },
@@ -315,7 +315,7 @@
       searchAt({ lat: Number(places[0].lat), lon: Number(places[0].lon) });
     } catch (error) {
       console.error("Pencarian daerah gagal:", error);
-      setStatus("Pencarian daerah gagal. Periksa koneksi internet lalu coba lagi.", "error");
+      setStatus("Daerah tidak bisa dicari. Periksa sambungan internet lalu coba lagi.", "error");
       resultsEl.innerHTML = `<div class="location-empty">Daerah tidak dapat dicari saat ini. Silakan coba kembali nanti.</div>`;
     }
   }
@@ -326,12 +326,12 @@
     if (event.key === "Enter") searchArea();
   });
   radiusEl.addEventListener("change", () => {
-    setStatus("Radius berubah. Tekan tombol pencarian untuk memperbarui hasil.", "info");
+    setStatus("Jarak berubah. Tekan tombol Cari untuk memperbarui hasil.", "info");
   });
 
   document.getElementById("verifiedDataNote").textContent = BANK_SAMPAH_VERIFIED.length
-    ? "Data bank sampah terverifikasi dimuat dari daftar kurasi."
-    : "Belum ada bank sampah terverifikasi yang dimasukkan. Contoh format bertanda CONTOH tersedia di bank-sampah.js dan tidak digunakan sebagai lokasi nyata.";
+    ? "Daftar tempat yang sudah dicek telah dimuat."
+    : "Belum ada tempat yang sudah dicek. Contoh bertanda CONTOH bukan lokasi nyata.";
 
   document.addEventListener("click", (event) => {
     const button = event.target.closest(".find-accepting-location");

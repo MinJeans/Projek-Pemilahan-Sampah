@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pilah Sampah — Panduan Memilah Sampah Rumah Tangga</title>
-  <meta name="description" content="Website edukasi sederhana untuk membantu masyarakat Indonesia memilah sampah rumah tangga dengan benar.">
+  <meta name="description" content="Panduan sederhana untuk mencari cara memilah sampah rumah tangga dan menemukan tempat pengumpulan terdekat.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -22,7 +22,7 @@
     <div class="container">
       <div class="brand">
         <h1>Pilah Sampah</h1>
-        <p class="tagline">Panduan memilah sampah rumah tangga.</p>
+        <p class="tagline">Panduan memilah sampah di rumah.</p>
       </div>
     </div>
   </header>
@@ -30,7 +30,7 @@
   <main class="container">
     <!-- Bagian Pencarian Utama -->
     <section class="search-section" aria-label="Pencarian jenis sampah">
-      <label for="searchInput" class="search-label">Apa yang ingin Anda pilah?</label>
+      <label for="searchInput" class="search-label">Sampah apa yang ingin dipilah?</label>
 
       <div class="search-wrapper">
         <div class="search-box">
@@ -38,7 +38,7 @@
             type="text"
             id="searchInput"
             class="search-input"
-            placeholder="Contoh: kresek, bungkus mi instan, galon, minyak jelantah"
+            placeholder="Contoh: botol plastik, kulit pisang, baterai"
             autocomplete="off"
             aria-autocomplete="list"
             aria-controls="suggestionsList"
@@ -69,7 +69,7 @@
       </div>
 
       <div class="quick-buttons" aria-label="Pencarian cepat">
-        <span class="quick-label">Sering dicari:</span>
+        <span class="quick-label">Coba cari:</span>
         <div class="quick-list">
           <button type="button" class="chip-btn" data-query="kresek">Kresek</button>
           <button type="button" class="chip-btn" data-query="bungkus mie instan">Bungkus mi instan</button>
@@ -87,25 +87,24 @@
       aria-label="Hasil panduan pemilahan sampah"
     >
       <div class="welcome-state">
-        <p>Ketik nama barang atau pilih salah satu contoh di atas.</p>
+        <p>Ketik nama barang atau pilih salah satu contoh.</p>
       </div>
     </section>
 
     <section id="locationSection" class="location-section" aria-labelledby="locationTitle">
-      <h2 id="locationTitle">Bank Sampah Terdekat</h2>
+      <h2 id="locationTitle">Tempat pengumpulan terdekat</h2>
       <p class="section-intro">
-        Temukan bank sampah terverifikasi dan titik daur ulang OpenStreetMap di sekitar Anda.
-        Selalu hubungi lokasi sebelum datang karena informasi dapat berubah.
+        Cari tempat pengumpulan sampah di dekat Anda. Hubungi tempatnya sebelum datang karena informasi bisa berubah.
       </p>
       <p id="verifiedDataNote" class="location-data-note"></p>
       <div class="location-search">
         <button type="button" id="nearbyBtn" class="search-btn">Cari di dekat saya</button>
-        <label class="location-area-label" for="areaInput">atau cari nama kecamatan/kota</label>
+        <label class="location-area-label" for="areaInput">Atau cari nama kecamatan atau kota</label>
         <div class="location-area-row">
-          <input id="areaInput" class="search-input" type="search" placeholder="Contoh: Kecamatan Coblong, Bandung">
+          <input id="areaInput" class="search-input" type="search" placeholder="Contoh: Coblong, Bandung">
           <button type="button" id="areaSearchBtn" class="search-btn">Cari daerah</button>
         </div>
-        <label class="radius-label" for="radiusSelect">Radius pencarian</label>
+        <label class="radius-label" for="radiusSelect">Jarak pencarian</label>
         <select id="radiusSelect" class="radius-select">
           <option value="5">5 km</option>
           <option value="10">10 km</option>
@@ -113,23 +112,21 @@
         </select>
       </div>
       <p id="locationStatus" class="location-status" role="status" aria-live="polite">
-        Izinkan lokasi atau cari nama kecamatan/kota untuk melihat tempat di sekitar Anda.
+        Gunakan lokasi Anda atau cari nama kecamatan atau kota.
       </p>
-      <div id="locationMap" class="location-map" role="region" aria-label="Peta lokasi bank sampah dan titik daur ulang"></div>
+      <div id="locationMap" class="location-map" role="region" aria-label="Peta tempat pengumpulan sampah"></div>
       <div id="locationResults" class="location-results"></div>
       <p class="location-disclaimer">
-        OpenStreetMap dikelola kontributor dan datanya bisa berubah. Hubungi lokasi sebelum berangkat.
-        Lokasi Anda hanya dipakai untuk pencarian dan tidak disimpan. Pencarian daerah baru dikirim setelah tombol ditekan.
-        Untuk mencoba di komputer, jalankan <code>python -m http.server 8000</code> di folder proyek lalu buka
-        <code>http://localhost:8000</code>. Untuk hosting, unggah semua berkas proyek ke layanan web dengan HTTPS.
+        Peta memakai data OpenStreetMap yang bisa berubah. Hubungi tempat sebelum berangkat.
+        Lokasi Anda hanya dipakai untuk mencari dan tidak disimpan. Nama daerah baru dicari setelah tombol ditekan.
       </p>
     </section>
 
     <!-- Bagian Penjelasan Singkat Semua Kategori Tempat Sampah -->
     <section class="categories-section" aria-labelledby="categoriesTitle">
-      <h2 id="categoriesTitle">Mengenal 5 Kategori Tempat Sampah</h2>
+      <h2 id="categoriesTitle">Kenali 5 jenis tempat sampah</h2>
       <p class="section-intro">
-        Pilah berdasarkan bahan dan kondisinya. Ikuti juga aturan pengangkutan di lingkungan Anda.
+        Lihat ikon dan contoh benda. Cara memilah bisa berbeda di tiap lingkungan.
       </p>
 
       <!-- Kartu kategori akan dirender secara dinamis dari data.js -->
@@ -149,7 +146,7 @@
   <footer class="site-footer">
     <div class="container">
       <p>
-        <strong>Pilah Sampah</strong> — Periksa jadwal dan aturan pengangkutan sampah di lingkungan Anda.
+        <strong>Pilah Sampah</strong> — Cek jadwal dan aturan pengambilan sampah di lingkungan Anda.
       </p>
     </div>
   </footer>
