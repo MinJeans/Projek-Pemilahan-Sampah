@@ -57,23 +57,40 @@
       .map((key) => key.slice("recycling:".length).replace(/_/g, " "));
   }
 
+  function getLocationCategory(tags) {
+    const searchableName = [tags.name, tags.operator, tags.description].filter(Boolean).join(" ");
+    if (/\bbank\s+sampah\b/i.test(searchableName)) return "bank";
+    if (tags.amenity === "waste_disposal" || String(tags.recycling_type || "").toLowerCase() === "container") {
+      return "collection";
+    }
+    return "recycling";
+  }
+
   function fromOverpass(element) {
     const tags = element.tags || {};
+    if (/^(private|no|customers)$/i.test(tags.access || "")) return null;
     const lat = Number(element.lat !== undefined ? element.lat : element.center && element.center.lat);
     const lon = Number(element.lon !== undefined ? element.lon : element.center && element.center.lon);
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
 
+    const kategori = getLocationCategory(tags);
     const address = [
       tags["addr:street"],
       tags["addr:housenumber"],
+      tags["addr:place"],
       tags["addr:suburb"],
-      tags["addr:city"]
+      tags["addr:city"] || tags["addr:town"],
+      tags["addr:state"],
+      tags["addr:country"]
     ].filter(Boolean).join(", ");
 
     return {
       id: "osm-" + element.type + "-" + element.id,
-      nama: tags.name || tags.operator || "Titik daur ulang tanpa nama",
+      nama: tags.name || tags.operator || (kategori === "collection"
+        ? "Titik pengumpulan sampah tanpa nama"
+        : "Fasilitas daur ulang tanpa nama"),
       tipe: "osm",
+      kategori,
       latitude: lat,
       longitude: lon,
       alamat: address || "Alamat tidak dicantumkan di OpenStreetMap",
@@ -94,6 +111,7 @@
         id: "verified-" + index,
         nama: item.nama,
         tipe: "verified",
+        kategori: "bank",
         latitude: Number(item.latitude),
         longitude: Number(item.longitude),
         alamat: item.alamat,
@@ -131,14 +149,50 @@
       encodeURIComponent(location.latitude + "," + location.longitude);
   }
 
+  function getCategoryLabel(location) {
+    if (location.kategori === "bank") {
+      return location.tipe === "verified"
+        ? "Bank sampah terverifikasi"
+        : "Nama bertanda bank sampah • OSM, belum diverifikasi";
+    }
+    return location.kategori === "collection"
+      ? "Titik pengumpulan • OpenStreetMap"
+      : "Fasilitas daur ulang • OpenStreetMap";
+  }
+
+  function createMarkerIcon(category) {
+    const markerCategory = ["bank", "recycling", "collection", "user"].includes(category)
+      ? category
+      : "recycling";
+    return L.divIcon({
+      className: "location-marker-shell",
+      html: `<span class="location-marker location-marker-${markerCategory}" aria-hidden="true"></span>`,
+      iconSize: [24, 24],
+      iconAnchor: [12, 12]
+    });
+  }
+
+  function deduplicateLocations(locations) {
+    const namedLocations = new Map();
+    return locations.filter((location) => {
+      const normalizedName = String(location.nama || "").toLowerCase().trim().replace(/\s+/g, " ");
+      const key = location.kategori + "|" + normalizedName;
+      const matches = namedLocations.get(key) || [];
+      const isDuplicate = matches.some((existing) =>
+        distanceKm(existing.latitude, existing.longitude, location.latitude, location.longitude) < 0.08);
+      if (isDuplicate) return false;
+      matches.push(location);
+      namedLocations.set(key, matches);
+      return true;
+    });
+  }
+
   function popupElement(location) {
     const popup = document.createElement("div");
     const title = document.createElement("strong");
     title.textContent = location.nama;
     const source = document.createElement("p");
-    source.textContent = location.tipe === "verified"
-      ? "Sudah dicek"
-      : "Tempat pengumpulan • OpenStreetMap";
+    source.textContent = getCategoryLabel(location);
     popup.appendChild(title);
     popup.appendChild(source);
     return popup;
@@ -146,7 +200,7 @@
 
   function renderLocations(locations, center, filter) {
     markersLayer.clearLayers();
-    const filtered = locations
+    const filtered = deduplicateLocations(locations)
       .filter((location) => matchesWaste(location, filter))
       .map((location) => ({
         ...location,
@@ -155,12 +209,18 @@
       .sort((a, b) => a.jarak - b.jarak);
 
     map.setView([center.lat, center.lon], 12);
-    L.marker([center.lat, center.lon], { title: "Lokasi pencarian" })
+    L.marker([center.lat, center.lon], {
+      title: "Lokasi pencarian",
+      icon: createMarkerIcon("user")
+    })
       .bindPopup("Lokasi pencarian (tidak disimpan)")
       .addTo(markersLayer);
 
     filtered.forEach((location) => {
-      L.marker([location.latitude, location.longitude], { title: location.nama })
+      L.marker([location.latitude, location.longitude], {
+        title: location.nama,
+        icon: createMarkerIcon(location.kategori)
+      })
         .bindPopup(popupElement(location))
         .addTo(markersLayer);
     });
@@ -170,17 +230,16 @@
     if (!filtered.length) {
       resultsEl.innerHTML = `<div class="location-empty">${
         filter
-          ? `Tidak ada tempat yang mencantumkan sampah <strong>${escapeHTML(filter)}</strong> dalam jarak ini. Informasi sampah yang diterima mungkin belum tersedia.`
-          : "Belum ada tempat yang ditemukan dalam jarak ini."
+          ? `Tidak ada lokasi yang mencantumkan sampah <strong>${escapeHTML(filter)}</strong> dalam radius ${radiusEl.value} km. Informasi sampah yang diterima mungkin belum tersedia.`
+          : `Belum ditemukan bank sampah, fasilitas daur ulang, atau titik pengumpulan dalam radius ${radiusEl.value} km.`
       }</div>`;
-      setStatus("Pencarian selesai. Tidak ada hasil yang cocok.", "empty");
+      setStatus(`Pencarian selesai. Tidak ditemukan lokasi dalam radius ${radiusEl.value} km.`, "empty");
       return;
     }
 
     resultsEl.innerHTML = filtered.map((location) => {
-      const sourceLabel = location.tipe === "verified"
-        ? "Sudah dicek"
-        : "Tempat pengumpulan • OpenStreetMap";
+      const sourceLabel = getCategoryLabel(location);
+      const categoryClass = `location-category-${location.kategori}`;
       const types = location.jenisSampahDiterima.length
         ? escapeHTML(location.jenisSampahDiterima.join(", "))
         : "Jenis sampah yang diterima tidak dicantumkan";
@@ -197,7 +256,7 @@
         <article class="location-card">
           <div class="location-card-heading">
             <h3>${escapeHTML(location.nama)}</h3>
-            <span class="source-badge ${location.tipe === "verified" ? "source-verified" : "source-osm"}">${sourceLabel}</span>
+            <span class="source-badge ${categoryClass} ${location.tipe === "verified" ? "source-verified" : "source-osm"}">${escapeHTML(sourceLabel)}</span>
           </div>
           <p class="location-distance">${location.jarak.toFixed(1)} km dari lokasi pencarian</p>
           <p><strong>Alamat:</strong> ${escapeHTML(location.alamat || "Alamat tidak tersedia")}</p>
@@ -221,7 +280,8 @@
       }
     }
 
-    const query = `[out:json][timeout:25];(node["amenity"="recycling"](around:${radiusKm * 1000},${center.lat},${center.lon});way["amenity"="recycling"](around:${radiusKm * 1000},${center.lat},${center.lon}););out center tags;`;
+    const radiusMeters = radiusKm * 1000;
+    const query = `[out:json][timeout:25];(nwr["amenity"="recycling"](around:${radiusMeters},${center.lat},${center.lon});nwr["amenity"="waste_disposal"](around:${radiusMeters},${center.lat},${center.lon}););out center tags;`;
     try {
       const response = await fetch(OVERPASS_URL, {
         method: "POST",
@@ -257,7 +317,7 @@
       renderLocations(verified, center, currentWasteFilter);
     }
     if (apiError) {
-      setStatus("Peta OpenStreetMap gagal dimuat. Tempat yang sudah dicek tetap ditampilkan jika tersedia. Coba lagi nanti.", "error");
+      setStatus("Pencarian tempat dari OpenStreetMap gagal. Bank sampah yang sudah dicek tetap ditampilkan jika tersedia. Coba lagi nanti.", "error");
     }
   }
 
@@ -294,14 +354,14 @@
     try {
       let places = geocodeCache.get(key);
       if (!places) {
-        const delay = Math.max(0, 1000 - (Date.now() - lastGeocodeAt));
+        const geocodeSlot = Math.max(Date.now(), lastGeocodeAt + 1000);
+        const delay = geocodeSlot - Date.now();
+        lastGeocodeAt = geocodeSlot;
         if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-        lastGeocodeAt = Date.now();
         const url = new URL(NOMINATIM_URL);
         url.searchParams.set("q", query);
         url.searchParams.set("format", "jsonv2");
         url.searchParams.set("limit", "1");
-        url.searchParams.set("countrycodes", "id");
         const response = await fetch(url.toString(), { headers: { "Accept-Language": "id" } });
         if (!response.ok) throw new Error("Nominatim mengembalikan HTTP " + response.status);
         places = await response.json();

@@ -679,6 +679,38 @@ main.container {
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 65%);
 }
 
+.location-marker-shell {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+}
+
+.location-marker {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 2px 7px rgb(24 51 35 / 35%);
+}
+
+.location-marker-bank {
+  background: #17653a;
+}
+
+.location-marker-recycling {
+  background: #41a16a;
+}
+
+.location-marker-collection {
+  background: #d2a52c;
+}
+
+.location-marker-user {
+  background: #2867a7;
+}
+
 .location-results {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
@@ -715,9 +747,33 @@ main.container {
 }
 
 .source-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
   color: var(--muted);
-  font-size: 0.8rem;
+  background: #f7faf7;
+  font-size: 0.76rem;
   font-weight: 600;
+}
+
+.location-category-bank {
+  border-color: #b7d7c0;
+  color: #1d603a;
+  background: #edf7ef;
+}
+
+.location-category-recycling {
+  border-color: #c9e2d0;
+  color: #306447;
+  background: #f1f8f2;
+}
+
+.location-category-collection {
+  border-color: #eadcae;
+  color: #725d22;
+  background: #fff9e9;
 }
 
 .location-distance {
@@ -893,7 +949,7 @@ main.container {
 
 .local-photo-slot {
   display: grid;
-  grid-template-columns: minmax(220px, 0.65fr) 1fr;
+  grid-template-columns: minmax(300px, 0.9fr) 1fr;
   gap: 26px;
   align-items: center;
   margin: 34px 0 0;
@@ -904,19 +960,17 @@ main.container {
   box-shadow: var(--shadow-card);
 }
 
-.photo-placeholder {
-  display: grid;
+.local-photo-image {
+  display: block;
+  width: 100%;
   min-height: 180px;
-  place-items: center;
-  padding: 16px;
-  border: 1px dashed #9eb49f;
+  max-height: 360px;
+  aspect-ratio: 4 / 3;
+  border: 1px solid rgb(255 255 255 / 90%);
   border-radius: 16px;
-  color: #526a58;
-  background:
-    radial-gradient(ellipse at 50% 110%, #d8e8d2 0 35%, transparent 36%),
-    linear-gradient(150deg, #f3f8ef, #e5f0e2);
-  text-align: center;
-  font-size: 0.9rem;
+  object-fit: cover;
+  object-position: center 45%;
+  box-shadow: 0 10px 24px rgb(34 66 44 / 10%);
 }
 
 .local-photo-slot figcaption {
@@ -1246,7 +1300,7 @@ main.container {
     border-radius: 19px;
   }
 
-  .photo-placeholder {
+  .local-photo-image {
     min-height: 145px;
   }
 
