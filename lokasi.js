@@ -1,9 +1,6 @@
 /* Pencarian bank sampah dan titik daur ulang di sekitar lokasi. */
 (function () {
-  const OVERPASS_ENDPOINTS = [
-    "https://overpass-api.de/api/interpreter",
-    "https://overpass.private.coffee/api/interpreter"
-  ];
+  const OVERPASS_ENDPOINTS = ["/api/overpass"];
   const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
   const TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
   const CACHE_DURATION_MS = 10 * 60 * 1000;
@@ -352,7 +349,7 @@
           : error instanceof TypeError
             ? `${error.message} (kemungkinan CORS, DNS, atau koneksi jaringan)`
             : error.message;
-        endpointErrors.push(`${new URL(endpoint).hostname}: ${message}`);
+        endpointErrors.push(`${endpoint}: ${message}`);
         console.warn("Endpoint Overpass gagal; mencoba endpoint berikutnya:", {
           endpoint,
           error: message,
@@ -398,7 +395,7 @@
       renderLocations(verified, center, currentWasteFilter);
     }
     if (apiError) {
-      setStatus(`Pencarian OpenStreetMap gagal (${apiError.message}). Bank sampah yang sudah dicek tetap ditampilkan jika tersedia. Coba lagi nanti.`, "error");
+      setStatus("Server peta sedang sibuk, coba lagi sebentar.", "error");
     }
   }
 
