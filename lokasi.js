@@ -5,6 +5,7 @@
   const TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
   const CACHE_DURATION_MS = 10 * 60 * 1000;
   const FAILURE_CACHE_DURATION_MS = 30 * 1000;
+  const OVERPASS_REQUEST_TIMEOUT_MS = 30000;
   const resultCache = new Map();
   const geocodeCache = new Map();
   let lastGeocodeAt = 0;
@@ -51,6 +52,11 @@
     return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
+  function isValidCoordinate(lat, lon) {
+    return Number.isFinite(lat) && Number.isFinite(lon) &&
+      lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+  }
+
   function getAcceptedTypes(tags) {
     return Object.keys(tags)
       .filter((key) => key.indexOf("recycling:") === 0 && /^(yes|only|collection)$/i.test(tags[key]))
@@ -71,7 +77,7 @@
     if (/^(private|no|customers)$/i.test(tags.access || "")) return null;
     const lat = Number(element.lat !== undefined ? element.lat : element.center && element.center.lat);
     const lon = Number(element.lon !== undefined ? element.lon : element.center && element.center.lon);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+    if (!isValidCoordinate(lat, lon)) return null;
 
     const kategori = getLocationCategory(tags);
     const address = [
@@ -106,6 +112,7 @@
       .filter((item) => !item.isExample && item.latitude !== null && item.latitude !== "" &&
         item.longitude !== null && item.longitude !== "" &&
         Number.isFinite(Number(item.latitude)) && Number.isFinite(Number(item.longitude)) &&
+        isValidCoordinate(Number(item.latitude), Number(item.longitude)) &&
         item.tanggalVerifikasi)
       .map((item, index) => ({
         id: "verified-" + index,
@@ -199,8 +206,16 @@
   }
 
   function renderLocations(locations, center, filter) {
+    if (!isValidCoordinate(center.lat, center.lon)) {
+      throw new Error("Koordinat lokasi pencarian tidak valid.");
+    }
     markersLayer.clearLayers();
-    const filtered = deduplicateLocations(locations)
+    const validLocations = locations.filter((location) =>
+      isValidCoordinate(location.latitude, location.longitude));
+    if (validLocations.length !== locations.length) {
+      console.warn("Lokasi dengan koordinat tidak valid dilewati:", locations.length - validLocations.length);
+    }
+    const filtered = deduplicateLocations(validLocations)
       .filter((location) => matchesWaste(location, filter))
       .map((location) => ({
         ...location,
@@ -223,6 +238,10 @@
       })
         .bindPopup(popupElement(location))
         .addTo(markersLayer);
+    });
+    console.info("Marker lokasi ditampilkan:", {
+      markerTempat: filtered.length,
+      markerPencarian: 1
     });
 
     if (filtered.length) map.fitBounds(markersLayer.getBounds().pad(0.15), { maxZoom: 14 });
@@ -281,33 +300,81 @@
     }
 
     const radiusMeters = radiusKm * 1000;
-    const query = `[out:json][timeout:25];(nwr["amenity"="recycling"](around:${radiusMeters},${center.lat},${center.lon});nwr["amenity"="waste_disposal"](around:${radiusMeters},${center.lat},${center.lon}););out center tags;`;
+    const query = `[out:json][timeout:25];(nwr["amenity"="recycling"](around:${radiusMeters},${center.lat},${center.lon});nwr["amenity"="waste_disposal"](around:${radiusMeters},${center.lat},${center.lon});nwr["recycling_type"="container"](around:${radiusMeters},${center.lat},${center.lon});nwr["recycling_type"="centre"](around:${radiusMeters},${center.lat},${center.lon});nwr["recycling_type"="retail"](around:${radiusMeters},${center.lat},${center.lon});nwr["name"~"[Bb]ank [Ss]ampah"](around:${radiusMeters},${center.lat},${center.lon}););out center tags;`;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), OVERPASS_REQUEST_TIMEOUT_MS);
+    const startedAt = Date.now();
+    console.info("Meminta lokasi dari Overpass:", { radiusKm });
     try {
       const response = await fetch(OVERPASS_URL, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-        body: "data=" + encodeURIComponent(query)
+        body: "data=" + encodeURIComponent(query),
+        signal: controller.signal
       });
-      if (!response.ok) throw new Error("Overpass API mengembalikan HTTP " + response.status);
+      if (!response.ok) {
+        console.error("Overpass mengembalikan respons gagal:", {
+          status: response.status,
+          durasiMs: Date.now() - startedAt
+        });
+        throw new Error("Overpass API mengembalikan HTTP " + response.status);
+      }
       const data = await response.json();
-      const locations = (data.elements || []).map(fromOverpass).filter(Boolean);
+      if (!data || !Array.isArray(data.elements)) {
+        throw new Error("Respons Overpass tidak memiliki daftar elemen yang valid.");
+      }
+      const coordinateRejected = data.elements.filter((element) => {
+        const lat = Number(element.lat !== undefined ? element.lat : element.center && element.center.lat);
+        const lon = Number(element.lon !== undefined ? element.lon : element.center && element.center.lon);
+        return !isValidCoordinate(lat, lon);
+      }).length;
+      const locations = data.elements.map(fromOverpass).filter(Boolean);
+      console.info("Respons Overpass berhasil diproses:", {
+        elemen: data.elements.length,
+        lokasiValid: locations.length,
+        koordinatDitolak: coordinateRejected,
+        elemenDilewati: data.elements.length - locations.length,
+        durasiMs: Date.now() - startedAt
+      });
       resultCache.set(cacheKey, { time: Date.now(), locations });
       return locations;
     } catch (error) {
-      resultCache.set(cacheKey, { time: Date.now(), error: error.message });
-      throw error;
+      const requestError = error.name === "AbortError"
+        ? new Error("Overpass API melewati batas waktu 30 detik.")
+        : error;
+      console.error("Request Overpass gagal:", {
+        message: requestError.message,
+        kemungkinanCORS: error instanceof TypeError,
+        durasiMs: Date.now() - startedAt
+      });
+      resultCache.set(cacheKey, { time: Date.now(), error: requestError.message });
+      throw requestError;
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
   async function searchAt(center) {
+    if (!isValidCoordinate(center.lat, center.lon)) {
+      console.error("Koordinat lokasi pencarian tidak valid:", center);
+      setStatus("Koordinat lokasi tidak valid. Coba bagikan lokasi lagi atau cari nama daerah.", "error");
+      resultsEl.innerHTML = "";
+      return;
+    }
     const radiusKm = Number(radiusEl.value);
     setStatus("Sedang mencari tempat di sekitar Anda…", "loading");
     resultsEl.innerHTML = "";
     let apiError = null;
     try {
       const apiLocations = await fetchOverpass(center, radiusKm);
-      const allLocations = getVerifiedLocations().concat(apiLocations)
+      const verifiedLocations = getVerifiedLocations();
+      const allLocations = verifiedLocations.concat(apiLocations)
         .filter((location) => distanceKm(center.lat, center.lon, location.latitude, location.longitude) <= radiusKm);
+      console.info("Lokasi dalam radius pencarian:", {
+        dariApi: apiLocations.length,
+        terverifikasi: verifiedLocations.length,
+        setelahRadius: allLocations.length
+      });
       renderLocations(allLocations, center, currentWasteFilter);
     } catch (error) {
       apiError = error;
@@ -317,7 +384,7 @@
       renderLocations(verified, center, currentWasteFilter);
     }
     if (apiError) {
-      setStatus("Pencarian tempat dari OpenStreetMap gagal. Bank sampah yang sudah dicek tetap ditampilkan jika tersedia. Coba lagi nanti.", "error");
+      setStatus(`Pencarian OpenStreetMap gagal (${apiError.message}). Bank sampah yang sudah dicek tetap ditampilkan jika tersedia. Coba lagi nanti.`, "error");
     }
   }
 
@@ -365,6 +432,7 @@
         const response = await fetch(url.toString(), { headers: { "Accept-Language": "id" } });
         if (!response.ok) throw new Error("Nominatim mengembalikan HTTP " + response.status);
         places = await response.json();
+        console.info("Respons Nominatim berhasil:", { hasil: places.length });
         geocodeCache.set(key, places);
       }
       if (!places.length) {
@@ -372,7 +440,11 @@
         resultsEl.innerHTML = "";
         return;
       }
-      searchAt({ lat: Number(places[0].lat), lon: Number(places[0].lon) });
+      const center = { lat: Number(places[0].lat), lon: Number(places[0].lon) };
+      if (!isValidCoordinate(center.lat, center.lon)) {
+        throw new Error("Nominatim mengembalikan koordinat yang tidak valid.");
+      }
+      searchAt(center);
     } catch (error) {
       console.error("Pencarian daerah gagal:", error);
       setStatus("Daerah tidak bisa dicari. Periksa sambungan internet lalu coba lagi.", "error");
