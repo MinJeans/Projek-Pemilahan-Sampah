@@ -1,11 +1,14 @@
 /* Pencarian bank sampah dan titik daur ulang di sekitar lokasi. */
 (function () {
-  const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
+  const OVERPASS_ENDPOINTS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter"
+  ];
   const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
   const TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
   const CACHE_DURATION_MS = 10 * 60 * 1000;
   const FAILURE_CACHE_DURATION_MS = 30 * 1000;
-  const OVERPASS_REQUEST_TIMEOUT_MS = 30000;
+  const OVERPASS_REQUEST_TIMEOUT_MS = 20000;
   const resultCache = new Map();
   const geocodeCache = new Map();
   let lastGeocodeAt = 0;
@@ -300,58 +303,69 @@
     }
 
     const radiusMeters = radiusKm * 1000;
-    const query = `[out:json][timeout:25];(nwr["amenity"="recycling"](around:${radiusMeters},${center.lat},${center.lon});nwr["amenity"="waste_disposal"](around:${radiusMeters},${center.lat},${center.lon});nwr["recycling_type"="container"](around:${radiusMeters},${center.lat},${center.lon});nwr["recycling_type"="centre"](around:${radiusMeters},${center.lat},${center.lon});nwr["recycling_type"="retail"](around:${radiusMeters},${center.lat},${center.lon});nwr["name"~"[Bb]ank [Ss]ampah"](around:${radiusMeters},${center.lat},${center.lon}););out center tags;`;
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), OVERPASS_REQUEST_TIMEOUT_MS);
-    const startedAt = Date.now();
-    console.info("Meminta lokasi dari Overpass:", { radiusKm });
-    try {
-      const response = await fetch(OVERPASS_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-        body: "data=" + encodeURIComponent(query),
-        signal: controller.signal
-      });
-      if (!response.ok) {
-        console.error("Overpass mengembalikan respons gagal:", {
-          status: response.status,
+    const query = `[out:json][timeout:18];(nwr["amenity"="recycling"](around:${radiusMeters},${center.lat},${center.lon});nwr["amenity"="waste_disposal"](around:${radiusMeters},${center.lat},${center.lon});nwr["name"~"[Bb]ank [Ss]ampah"](around:${radiusMeters},${center.lat},${center.lon}););out center tags;`;
+    const requestBody = "data=" + encodeURIComponent(query);
+    const endpointErrors = [];
+    for (const endpoint of OVERPASS_ENDPOINTS) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), OVERPASS_REQUEST_TIMEOUT_MS);
+      const startedAt = Date.now();
+      console.info("Meminta lokasi dari Overpass:", { endpoint, radiusKm });
+      try {
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+          body: requestBody,
+          signal: controller.signal
+        });
+        if (!response.ok) {
+          throw new Error("HTTP " + response.status);
+        }
+        let data;
+        try {
+          data = await response.json();
+        } catch (error) {
+          throw new Error("Respons bukan JSON yang valid (" + error.message + ").");
+        }
+        if (!data || !Array.isArray(data.elements)) {
+          throw new Error("Respons tidak memiliki daftar elemen yang valid.");
+        }
+        const coordinateRejected = data.elements.filter((element) => {
+          const lat = Number(element.lat !== undefined ? element.lat : element.center && element.center.lat);
+          const lon = Number(element.lon !== undefined ? element.lon : element.center && element.center.lon);
+          return !isValidCoordinate(lat, lon);
+        }).length;
+        const locations = data.elements.map(fromOverpass).filter(Boolean);
+        console.info("Respons Overpass berhasil diproses:", {
+          endpoint,
+          elemen: data.elements.length,
+          lokasiValid: locations.length,
+          koordinatDitolak: coordinateRejected,
+          elemenDilewati: data.elements.length - locations.length,
           durasiMs: Date.now() - startedAt
         });
-        throw new Error("Overpass API mengembalikan HTTP " + response.status);
+        resultCache.set(cacheKey, { time: Date.now(), locations });
+        return locations;
+      } catch (error) {
+        const message = error.name === "AbortError"
+          ? `timeout setelah ${OVERPASS_REQUEST_TIMEOUT_MS / 1000} detik`
+          : error instanceof TypeError
+            ? `${error.message} (kemungkinan CORS, DNS, atau koneksi jaringan)`
+            : error.message;
+        endpointErrors.push(`${new URL(endpoint).hostname}: ${message}`);
+        console.warn("Endpoint Overpass gagal; mencoba endpoint berikutnya:", {
+          endpoint,
+          error: message,
+          durasiMs: Date.now() - startedAt
+        });
+      } finally {
+        clearTimeout(timeoutId);
       }
-      const data = await response.json();
-      if (!data || !Array.isArray(data.elements)) {
-        throw new Error("Respons Overpass tidak memiliki daftar elemen yang valid.");
-      }
-      const coordinateRejected = data.elements.filter((element) => {
-        const lat = Number(element.lat !== undefined ? element.lat : element.center && element.center.lat);
-        const lon = Number(element.lon !== undefined ? element.lon : element.center && element.center.lon);
-        return !isValidCoordinate(lat, lon);
-      }).length;
-      const locations = data.elements.map(fromOverpass).filter(Boolean);
-      console.info("Respons Overpass berhasil diproses:", {
-        elemen: data.elements.length,
-        lokasiValid: locations.length,
-        koordinatDitolak: coordinateRejected,
-        elemenDilewati: data.elements.length - locations.length,
-        durasiMs: Date.now() - startedAt
-      });
-      resultCache.set(cacheKey, { time: Date.now(), locations });
-      return locations;
-    } catch (error) {
-      const requestError = error.name === "AbortError"
-        ? new Error("Overpass API melewati batas waktu 30 detik.")
-        : error;
-      console.error("Request Overpass gagal:", {
-        message: requestError.message,
-        kemungkinanCORS: error instanceof TypeError,
-        durasiMs: Date.now() - startedAt
-      });
-      resultCache.set(cacheKey, { time: Date.now(), error: requestError.message });
-      throw requestError;
-    } finally {
-      clearTimeout(timeoutId);
     }
+    const requestError = new Error("Semua endpoint Overpass gagal. " + endpointErrors.join("; "));
+    console.error("Pencarian Overpass gagal pada semua endpoint:", endpointErrors);
+    resultCache.set(cacheKey, { time: Date.now(), error: requestError.message });
+    throw requestError;
   }
 
   async function searchAt(center) {
